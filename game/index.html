@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela Drift — Chart the Far Reach</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="top-row">
+    <span class="game-name">VELA DRIFT</span>
+    <span id="res-location" class="res">📍 PORT HALCYON</span>
+    <span id="res-fuel" class="res">⛽ FUEL</span>
+    <span id="res-hull" class="res">🛡 HULL</span>
+    <span id="res-credits" class="res">✦ CREDITS 60</span>
+    <span id="res-ore" class="res">◆ ORE 0</span>
+    <span id="res-chart" class="res">🗺 CHART 1/14</span>
+    <span id="res-sol" class="res">☀ SOL 1</span>
+    <span id="res-shards" class="res">🔭 LANTERN CHARTS 0/3</span>
+  </div>
+  <div class="top-row sub">
+    <span id="objective" class="objective">OBJECTIVE: scan ruins &amp; derelicts to recover Lantern Charts, then reach the Far Lantern.</span>
+    <span id="res-upgrades" class="upgrades">UPGRADES: none yet</span>
+  </div>
+</header>
+
+<main id="stage">
+  <canvas id="view" width="1280" height="620"></canvas>
+
+  <aside id="log-panel" aria-label="Discovery log">
+    <h2>📖 DISCOVERY LOG — WHAT WAS FOUND</h2>
+    <ul id="log-list"></ul>
+  </aside>
+
+  <div id="banner" class="hidden"></div>
+
+  <section id="scan-panel" class="panel hidden" aria-label="Scan result">
+    <h2 id="scan-title">SCAN RESULT</h2>
+    <div id="scan-body"></div>
+    <button id="scan-close" class="close-btn" type="button">Close ✕</button>
+  </section>
+
+  <section id="dock-panel" class="panel hidden" aria-label="Outpost dock">
+    <h2 id="dock-title">DOCKED</h2>
+    <div id="dock-body"></div>
+    <div class="dock-actions">
+      <button id="btn-refuel" type="button">⛽ REFUEL FULL</button>
+      <button id="btn-repair" type="button">🛡 REPAIR FULL</button>
+      <button id="btn-sell" type="button">◆ SELL ALL ORE</button>
+    </div>
+    <button id="dock-close" class="close-btn" type="button">Undock ✕</button>
+  </section>
+
+  <nav id="toolbar" aria-label="Ship controls">
+    <button id="btn-chart" type="button">🗺 STAR CHART (C)</button>
+    <button id="btn-scan" type="button">📡 SCAN (E)</button>
+    <button id="btn-dock" type="button">⚓ DOCK / MINE (F)</button>
+    <button id="btn-jump" type="button">🚀 JUMP (J)</button>
+    <button id="btn-mute" type="button">🔊 SOUND (U)</button>
+  </nav>
+
+  <div id="overlay-title" class="overlay">
+    <div class="overlay-card">
+      <h1 id="title-heading">VELA DRIFT</h1>
+      <p id="title-sub" class="subtitle">Chart the Far Reach</p>
+      <p class="brief">You are the survey pilot of the skiff <b>SS Mothwing</b>, chartered by the Cartographers' Guild.
+        Fourteen systems wait in the Vela Reach. Scan worlds, salvage derelicts, mind your fuel —
+        and recover the <b>3 Lantern Charts</b> that unlock <b>The Far Lantern</b>.</p>
+      <p class="controls">W / ↑ thrust &nbsp;•&nbsp; A D turn &nbsp;•&nbsp; S brake &nbsp;•&nbsp; E scan &nbsp;•&nbsp; F dock / mine &nbsp;•&nbsp; C star chart &nbsp;•&nbsp; J jump &nbsp;•&nbsp; P pause &nbsp;•&nbsp; Mouse: click a site to scan, click a system to plot a course</p>
+      <button id="btn-start" type="button" class="big-btn">▶ BEGIN THE VOYAGE</button>
+      <p class="tiny">Fuel makes every route a decision. Discoveries change the next move. The further you chart, the richer the Reach.</p>
+    </div>
+  </div>
+
+  <div id="overlay-pause" class="overlay hidden">
+    <div class="overlay-card">
+      <h1>PAUSED</h1>
+      <p class="brief">The Mothwing holds station. The stars wait.</p>
+      <button id="btn-resume" type="button" class="big-btn">▶ RESUME (P)</button>
+    </div>
+  </div>
+
+  <div id="overlay-end" class="overlay hidden">
+    <div class="overlay-card">
+      <h1 id="end-title">VOYAGE OVER</h1>
+      <p id="end-body" class="brief"></p>
+      <button id="btn-restart" type="button" class="big-btn">↻ NEW VOYAGE (R)</button>
+    </div>
+  </div>
+</main>
+
+<footer id="hintbar"><span id="hint">W thrust • A/D turn • S brake • E scan • F dock/mine • C star chart • J jump • P pause</span></footer>
+
+<script type="module">
+import { bootGame } from './src/main.js';
+bootGame();
+</script>
+</body>
+</html>
