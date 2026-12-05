@@ -82,7 +82,11 @@ function drawShipShape(ctx, x, y, angle, scale, thrusting, flash) {
   ctx.restore();
 }
 
-function drawPlanet(ctx, x, y, body, t) {
+function clampLabelX(x, w) {
+  return Math.max(110, Math.min(w - 110, x));
+}
+
+function drawPlanet(ctx, x, y, body, t, frame) {
   const r = body.size;
   const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
   g.addColorStop(0, '#ffffff');
@@ -133,22 +137,40 @@ function drawPlanet(ctx, x, y, body, t) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  // Name label
-  ctx.font = 'bold 15px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = body.scanned ? '#7df0d4' : '#ffffff';
-  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-  ctx.lineWidth = 3;
-  ctx.strokeText(body.name, x, y - r - 16);
-  ctx.fillText(body.name, x, y - r - 16);
-  if (body.scanned) {
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.fillStyle = '#7df0d4';
-    ctx.fillText('SURVEYED ✓', x, y + r + 18);
-  } else {
-    ctx.font = '12px system-ui, sans-serif';
-    ctx.fillStyle = '#ffd76a';
-    ctx.fillText(body.kind.toUpperCase() + ' — SCAN ME', x, y + r + 18);
+  // Name label. A body whose centre is off the canvas gets no label: its
+  // name would otherwise print truncated at the frame edge (a star label
+  // cut at the right edge, an outpost name cut at the bottom). A body near
+  // an edge keeps its label, clamped inside the frame.
+  const inFrame = !frame || (x >= 0 && x <= frame.w && y >= 0 && y <= frame.h);
+  if (inFrame) {
+    const lx = frame ? clampLabelX(x, frame.w) : x;
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = body.scanned ? '#7df0d4' : '#ffffff';
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(body.name, lx, y - r - 16);
+    ctx.fillText(body.name, lx, y - r - 16);
+    // Status line below the body — unless that spot sits behind a DOM
+    // panel: the scan-result panel covers the bottom-left (to about
+    // x 472, from about y 400 when full) and the discovery log covers the
+    // top-right (from about x 962, to about y 490 when full). Canvas text
+    // under either panel is unreadable — an outpost's "OUTPOST — SCAN ME"
+    // printed as a ghost behind the scan panel — so put the status above
+    // the name instead, where there is room. It stays legible in play
+    // too: the same panels cover the same canvas in a real game.
+    const statusBelow = y + r + 18;
+    const behindPanel = (lx < 490 && statusBelow > 400) || (lx > 950 && statusBelow < 490);
+    const statusY = behindPanel && y - r - 34 > 100 ? y - r - 34 : statusBelow;
+    if (body.scanned) {
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = '#7df0d4';
+      ctx.fillText('SURVEYED ✓', lx, statusY);
+    } else {
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = '#ffd76a';
+      ctx.fillText(body.kind.toUpperCase() + ' — SCAN ME', lx, statusY);
+    }
   }
 }
 
@@ -183,8 +205,12 @@ export function drawFlight(ctx, state, w, h) {
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = 'rgba(0,0,0,0.7)';
   ctx.lineWidth = 3;
-  ctx.strokeText(sys.name + ' — ' + sys.star.label, sp.x, sp.y - 56);
-  ctx.fillText(sys.name + ' — ' + sys.star.label, sp.x, sp.y - 56);
+  // Clamp the star label inside the frame: a star near the right edge
+  // must not print its name truncated off the canvas. The margin is wide
+  // because the label carries the system name plus the star kind.
+  const starLabelX = Math.max(150, Math.min(w - 150, sp.x));
+  ctx.strokeText(sys.name + ' — ' + sys.star.label, starLabelX, sp.y - 56);
+  ctx.fillText(sys.name + ' — ' + sys.star.label, starLabelX, sp.y - 56);
 
   // Orbit rings + bodies
   for (const body of sys.bodies) {
@@ -199,7 +225,7 @@ export function drawFlight(ctx, state, w, h) {
     body.screenY = bp.y;
     body.worldX = pos.x;
     body.worldY = pos.y;
-    drawPlanet(ctx, bp.x, bp.y, body, state.time);
+    drawPlanet(ctx, bp.x, bp.y, body, state.time, { w, h });
   }
 
   // Plotted route hint in flight: line to selected body
@@ -252,6 +278,29 @@ export function drawFlight(ctx, state, w, h) {
     ctx.fillText('OUT OF FUEL — DRIFTING', w / 2, 96);
   }
   return { camX, camY };
+}
+
+function routeHitsLabel(ax, ay, bx, by, box) {
+  // Sample the plotted-route segment: if any sample lands inside the
+  // label box (grown a little), the route would cross the label.
+  for (let i = 0; i <= 40; i++) {
+    const x = ax + (bx - ax) * (i / 40);
+    const y = ay + (by - ay) * (i / 40);
+    if (x >= box.x - 6 && x <= box.x + box.w + 6 && y >= box.y - 6 && y <= box.y + box.h + 6) return true;
+  }
+  return false;
+}
+
+function drawChartLabel(ctx, text, x, y, fill) {
+  // Dark backing so a label stays legible over the faint link web and the
+  // plotted route, even where a line passes just behind the text.
+  const padX = 7;
+  const padY = 3;
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(5,8,20,0.82)';
+  ctx.fillRect(x - tw / 2 - padX, y - 14 - padY, tw + padX * 2, 20 + padY * 2);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
 }
 
 export function drawChart(ctx, state, w, h) {
@@ -337,7 +386,9 @@ export function drawChart(ctx, state, w, h) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
       ctx.stroke();
-      drawShipShape(ctx, p.x + 26, p.y - 22, -0.6, 0.8, false, 0);
+      // Ship clear of the star glow, large enough to read at a glance:
+      // offset diagonally off the star instead of sitting on its edge.
+      drawShipShape(ctx, p.x + 34, p.y - 30, -0.6, 1.05, false, 0);
     }
     if (state.routeTarget === sys.id) {
       ctx.strokeStyle = '#7df0d4';
@@ -346,18 +397,32 @@ export function drawChart(ctx, state, w, h) {
       ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
       ctx.stroke();
     }
+    // Labels sit below their star by default. If the plotted route would
+    // cross a label, push the whole label block away from the line (down
+    // when the line passes above it, up only when it passes below), and
+    // always back the text so no line can strike through the glyphs.
+    let labelDy = 0;
+    if (state.routeTarget !== null && state.routeTarget !== undefined) {
+      const fromSys = state.world.systems[state.currentSystem];
+      const toSys = state.world.systems[state.routeTarget];
+      const a = P(fromSys.x, fromSys.y);
+      const b = P(toSys.x, toSys.y);
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      const labelProbe = sys.name + (sys.visited ? ' ✓' : '');
+      const probeW = ctx.measureText(labelProbe).width;
+      const box = { x: p.x - probeW / 2, y: p.y + 42 - 15, w: probeW, h: 36 };
+      if (routeHitsLabel(a.x, a.y, b.x, b.y, box)) {
+        const lineYatX = a.x === b.x ? a.y : a.y + (b.y - a.y) * ((p.x - a.x) / (b.x - a.x));
+        labelDy = lineYatX <= p.y + 42 ? 40 : -40;
+      }
+    }
     ctx.font = (sys.visited ? 'bold 17px' : '16px') + ' system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = sys.visited ? '#ffffff' : '#c8d2e2';
-    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-    ctx.lineWidth = 3;
     const label = sys.name + (sys.visited ? ' ✓' : '');
-    ctx.strokeText(label, p.x, p.y + 42);
-    ctx.fillText(label, p.x, p.y + 42);
+    drawChartLabel(ctx, label, p.x, p.y + 42 + labelDy, sys.visited ? '#ffffff' : '#c8d2e2');
     ctx.font = '13px system-ui, sans-serif';
-    ctx.fillStyle = sys.locked ? '#ff8a8a' : '#8fa0b8';
     const sub = sys.locked ? 'LOCKED · 3 Lantern Charts' : sys.bodies.length + ' sites • ' + sys.star.label;
-    ctx.fillText(sub, p.x, p.y + 60);
+    drawChartLabel(ctx, sub, p.x, p.y + 60 + labelDy, sys.locked ? '#ff8a8a' : '#8fa0b8');
   }
   return { scale: s, ox, oy };
 }
